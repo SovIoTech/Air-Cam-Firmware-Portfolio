@@ -1,0 +1,153 @@
+menu "Air-Cam Configuration"
+
+    # --- SIMULATION SETTINGS ---
+    config AIR_CAM_SIMULATION_MODE
+        bool "Enable Hardware Simulation"
+        default y
+        help
+            If enabled, drivers are mocked to run without hardware.
+            - Camera: Returns image data from test_image.h.
+            - Modem: Prints AT commands to log instead of writing to UART.
+            
+            Useful for Wokwi testing or debugging logic without sensors.
+
+    # --- CONNECTIVITY SELECTION ---
+    choice AIR_CAM_CONNECTIVITY_MODE
+        prompt "Connectivity Mode"
+        default AIR_CAM_MODE_LTE
+        help
+            Select the primary network transport layer.
+
+        config AIR_CAM_MODE_LTE
+            bool "LTE Modem (SIM7670)"
+            help
+                Uses the UART driver and AT commands to talk to the modem.
+                Selected by default for field deployment.
+
+        config AIR_CAM_MODE_WIFI
+            bool "Wi-Fi (Native MQTT)"
+            help
+                Uses the ESP32 internal Wi-Fi and native MQTT stack.
+                Useful for development, office testing, or Wokwi.
+    endchoice
+
+    # --- CLOUD TARGET SELECTION ---
+    choice AIR_CAM_CLOUD_TARGET
+        prompt "Cloud Target"
+        default AIR_CAM_CLOUD_AZURE
+        help
+            Select where to send your image data.
+
+        config AIR_CAM_CLOUD_TAILSCALE
+            bool "Tailscale MQTT"
+            help
+                Send to local MQTT broker via Tailscale.
+                Works with both WiFi and LTE.
+
+        config AIR_CAM_CLOUD_AZURE
+            bool "Azure IoT Hub"
+            help
+                Send to Azure IoT Hub.
+                WiFi: Native MQTT with TLS
+                LTE: HTTP POST (no MQTT support)
+    endchoice
+
+    # --- LTE MODE CONFIGURATION ---
+    config AIR_CAM_LTE_USE_HTTP_FOR_AZURE
+        bool "LTE: Use HTTP for Azure (instead of MQTT)"
+        depends on AIR_CAM_MODE_LTE && AIR_CAM_CLOUD_AZURE
+        default y
+        help
+            SIM7076 modem MQTT doesn't work well with Azure TLS.
+            Enable this to use HTTP POST instead.
+
+    # --- AZURE CONFIGURATION ---
+    config AIR_CAM_AZURE_DEVICE_ID
+        string "Azure Device ID"
+        depends on AIR_CAM_CLOUD_AZURE
+        default "AirCam"
+        help
+            Your device ID in Azure IoT Hub.
+
+    config AIR_CAM_AZURE_HUB_NAME
+        string "Azure IoT Hub Name"
+        depends on AIR_CAM_CLOUD_AZURE
+        default "YOUR-IOT-HUB"
+        help
+            Your IoT Hub name (without .azure-devices.net).
+
+    config AIR_CAM_AZURE_SAS_TOKEN
+        string "Azure SAS Token"
+        depends on AIR_CAM_CLOUD_AZURE
+        default ""
+        help
+            Paste your full SAS token here.
+            Generate with: python gen_token.py
+
+    # --- TAILSCALE CONFIGURATION ---
+    config AIR_CAM_TAILSCALE_IP
+        string "Tailscale MQTT IP"
+        depends on AIR_CAM_CLOUD_TAILSCALE
+        default "100.0.0.0"
+        help
+            Your Tailscale IP for MQTT broker.
+
+    config AIR_CAM_TAILSCALE_PORT
+        int "Tailscale MQTT Port"
+        depends on AIR_CAM_CLOUD_TAILSCALE
+        default 1883
+        help
+            MQTT port (usually 1883).
+
+    # --- WI-FI SETTINGS ---
+    config AIR_CAM_WIFI_SSID
+        string "Wi-Fi SSID"
+        depends on AIR_CAM_MODE_WIFI
+        default "YOUR_WIFI_SSID"
+        help
+            SSID to connect to.
+
+    config AIR_CAM_WIFI_PASS
+        string "Wi-Fi Password"
+        depends on AIR_CAM_MODE_WIFI
+        default "YOUR_WIFI_PASSWORD"
+        help
+            Password for the Wi-Fi network.
+
+    # --- UPLOAD TUNING ---
+    config AIR_CAM_UPLOAD_CHUNK_SIZE
+        int "Upload Chunk Size (bytes)"
+        default 1024
+        help
+            Size of data chunks written to UART/Socket. 
+            Smaller = More stable, less buffer overflow risk.
+            Larger = Slightly faster.
+            Recommended: 512 - 2048.
+
+    config AIR_CAM_MAX_RETRIES
+        int "Max Upload Retries"
+        default 3
+        help
+            How many times to try uploading before giving up to save battery.
+
+    config AIR_CAM_RETRY_DELAY_MS
+        int "Retry Delay (ms)"
+        default 2000
+        help
+            Time to wait between failed upload attempts.
+
+    # --- DEBUG SETTINGS ---
+    config AIR_CAM_DEBUG_RAW_DATA
+        bool "Enable Raw Data Debug"
+        default n
+        help
+            Log hex data of transmissions (for debugging).
+
+    config AIR_CAM_DEBUG_AT_COMMANDS
+        bool "Enable AT Command Debug"
+        depends on AIR_CAM_MODE_LTE
+        default n
+        help
+            Log all AT commands and responses.
+
+endmenu
